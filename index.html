@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>麻雀スコア管理</title>
+<style>
+  :root {
+    --green: #1a5c2a;
+    --green-light: #2d8a43;
+    --gold: #c9a227;
+    --gold-light: #f0c040;
+    --red: #c0392b;
+    --blue: #2980b9;
+    --bg: #0f2d18;
+    --card: #1a3d22;
+    --card2: #142d1a;
+    --border: #2d5a35;
+    --text: #e8f5e9;
+    --text-dim: #8bc38f;
+    --shadow: 0 2px 8px rgba(0,0,0,0.5);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Hiragino Sans', 'Meiryo', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ヘッダー */
+  header {
+    background: linear-gradient(135deg, #0a1f10, #1a5c2a);
+    border-bottom: 2px solid var(--gold);
+    padding: 12px 16px;
+    text-align: center;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: var(--shadow);
+  }
+  header h1 {
+    font-size: 1.4rem;
+    color: var(--gold-light);
+    letter-spacing: 0.1em;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.6);
+  }
+  header h1 span { font-size: 1.1rem; }
+
+  /* ツールバー */
+  .toolbar {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .toolbar-label {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  /* モード切り替え */
+  .mode-toggle {
+    display: flex;
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    overflow: hidden;
+  }
+  .mode-toggle label {
+    padding: 5px 14px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .mode-toggle input[type="radio"] { display: none; }
+  .mode-toggle input[type="radio"]:checked + label {
+    background: var(--green-light);
+    color: #fff;
+    font-weight: bold;
+  }
+
+  /* 係数入力 */
+  .rate-field {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .rate-input {
+    width: 60px;
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--gold-light);
+    font-size: 0.9rem;
+    font-weight: bold;
+    padding: 4px 8px;
+    text-align: center;
+  }
+  .rate-input:focus { outline: none; border-color: var(--gold); }
+
+  /* クリアボタン */
+  .btn-clear {
+    background: linear-gradient(135deg, #8b0000, var(--red));
+    border: 1px solid #e74c3c;
+    border-radius: 6px;
+    color: #fff;
+    font-size: 0.8rem;
+    padding: 5px 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-left: auto;
+    white-space: nowrap;
+  }
+  .btn-clear:hover { filter: brightness(1.15); }
+  .btn-clear:active { transform: scale(0.96); }
+
+  /* メインコンテンツ */
+  .main-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px;
+  }
+
+  /* スコアテーブル */
+  .score-table {
+    display: flex;
+    gap: 8px;
+    min-width: max-content;
+  }
+
+  /* ラウンド番号カラム */
+  .col-rounds {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-top: 120px; /* photo+nameエリア分 */
+    flex-shrink: 0;
+  }
+  .round-label {
+    height: 80px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    white-space: nowrap;
+    padding: 0 4px;
+  }
+  .round-label.total-label {
+    height: 52px;
+    font-size: 0.7rem;
+    color: var(--gold);
+    font-weight: bold;
+  }
+  .round-label.settle-label {
+    height: 56px;
+    font-size: 0.65rem;
+    color: #7ec8e3;
+  }
+
+  /* プレイヤーカラム */
+  .player-col {
+    flex: 0 0 148px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  @media (max-width: 480px) {
+    .player-col { flex: 0 0 130px; }
+  }
+
+  /* プレイヤーヘッダー */
+  .player-header {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-bottom: 8px;
+  }
+  .photo-area {
+    width: 100%;
+    height: 70px;
+    background: var(--card2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    border-bottom: 1px solid var(--border);
+    isolation: isolate;
+  }
+  .photo-area img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .photo-area .photo-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    color: var(--text-dim);
+  }
+  .photo-area .photo-icon { font-size: 1.6rem; }
+  .photo-area .photo-hint { font-size: 0.55rem; }
+  .photo-area input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+  .player-name-input {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    font-size: 0.85rem;
+    font-weight: bold;
+    text-align: center;
+    width: 100%;
+    padding: 4px 6px;
+    margin-top: 4px;
+  }
+  .player-name-input:focus { outline: none; border-bottom-color: var(--gold); }
+  .player-name-input::placeholder { color: var(--text-dim); font-weight: normal; }
+
+  /* スコアセル */
+  .score-cell {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 5px 5px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    height: 80px;
+  }
+  .score-display {
+    font-size: 1.05rem;
+    font-weight: bold;
+    color: var(--text);
+    min-width: 48px;
+    text-align: center;
+    padding: 2px 4px;
+    background: var(--card2);
+    border-radius: 4px;
+    cursor: text;
+  }
+  .score-display.positive { color: #7ec8e3; }
+  .score-display.negative { color: #ff8a80; }
+  .score-display.auto { color: var(--gold-light) !important; font-style: italic; }
+  .score-cell.auto-calc {
+    border-color: var(--gold);
+    background: linear-gradient(135deg, #1e3010, #2a4a18);
+  }
+  .auto-badge {
+    font-size: 0.5rem;
+    color: var(--gold);
+    letter-spacing: 0.05em;
+    line-height: 1;
+  }
+  .btn-row {
+    display: flex;
+    gap: 2px;
+  }
+  .btn-score {
+    border: none;
+    border-radius: 4px;
+    font-size: 0.6rem;
+    font-weight: bold;
+    padding: 3px 4px;
+    cursor: pointer;
+    transition: all 0.12s;
+    line-height: 1;
+    min-width: 28px;
+  }
+  .btn-score:active { transform: scale(0.9); }
+  .btn-pos { background: #1a4d6e; color: #7ec8e3; border: 1px solid #2980b9; }
+  .btn-neg { background: #4d1a1a; color: #ff8a80; border: 1px solid #c0392b; }
+  .btn-pos:hover { background: #2980b9; }
+  .btn-neg:hover { background: #c0392b; }
+
+  /* スコア直接入力 */
+  .score-direct-input {
+    font-size: 1rem;
+    font-weight: bold;
+    width: 60px;
+    text-align: center;
+    background: var(--card2);
+    border: 1px solid var(--gold);
+    border-radius: 4px;
+    color: var(--text);
+    padding: 2px 4px;
+  }
+  .score-direct-input:focus { outline: none; }
+
+  /* 合計行 */
+  .total-cell {
+    background: linear-gradient(135deg, #1a3d10, #1e4d14);
+    border: 1px solid var(--gold);
+    border-radius: 8px;
+    padding: 6px;
+    text-align: center;
+    height: 52px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .total-label-sm {
+    font-size: 0.6rem;
+    color: var(--text-dim);
+  }
+  .total-value {
+    font-size: 1.2rem;
+    font-weight: bold;
+  }
+  .total-value.positive { color: #7ec8e3; }
+  .total-value.negative { color: #ff8a80; }
+  .total-value.zero { color: var(--text-dim); }
+
+  /* 清算額 */
+  .settle-cell {
+    background: linear-gradient(135deg, #0d2038, #1a3a5c);
+    border: 2px solid #7ec8e3;
+    border-radius: 8px;
+    padding: 6px;
+    text-align: center;
+    height: 56px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .settle-label-sm {
+    font-size: 0.58rem;
+    color: #7ec8e3;
+  }
+  .settle-value {
+    font-size: 1.1rem;
+    font-weight: bold;
+  }
+  .settle-value.positive { color: #ffd54f; }
+  .settle-value.negative { color: #ff8a80; }
+  .settle-value.zero { color: var(--text-dim); }
+
+  /* モーダル確認 */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px 20px;
+    max-width: 300px;
+    width: 90%;
+    text-align: center;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.7);
+  }
+  .modal-box h3 { color: var(--red); margin-bottom: 8px; }
+  .modal-box p { font-size: 0.85rem; color: var(--text-dim); margin-bottom: 16px; }
+  .modal-btns { display: flex; gap: 10px; justify-content: center; }
+  .modal-btn {
+    padding: 8px 20px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: bold;
+    transition: filter 0.2s;
+  }
+  .modal-btn:hover { filter: brightness(1.15); }
+  .modal-btn.cancel { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+  .modal-btn.confirm { background: var(--red); color: #fff; }
+
+  /* 凡例 */
+  .legend {
+    padding: 8px 12px;
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    text-align: center;
+    border-top: 1px solid var(--border);
+    margin-top: 4px;
+  }
+
+  /* スクロールバー */
+  .main-wrap::-webkit-scrollbar { height: 6px; }
+  .main-wrap::-webkit-scrollbar-track { background: var(--bg); }
+  .main-wrap::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🀄 麻雀スコア管理</h1>
+</header>
+
+<div class="toolbar">
+  <div class="toolbar-group">
+    <span class="toolbar-label">対局モード</span>
+    <div class="mode-toggle">
+      <input type="radio" id="mode3" name="mode" value="3" checked>
+      <label for="mode3">3人打ち</label>
+      <input type="radio" id="mode4" name="mode" value="4">
+      <label for="mode4">4人打ち</label>
+    </div>
+  </div>
+  <div class="toolbar-group rate-field">
+    <span class="toolbar-label">係数</span>
+    <input type="number" class="rate-input" id="rateInput" value="10" min="1" max="9999">
+  </div>
+  <button class="btn-clear" id="btnClear">🗑 データクリア</button>
+</div>
+
+<div class="main-wrap">
+  <div class="score-table" id="scoreTable"></div>
+</div>
+
+<div class="legend">
+  スコア欄をタップで直接入力 ／ ±ボタンで増減 ／ データはブラウザに自動保存
+</div>
+
+<!-- 確認モーダル -->
+<div class="modal-overlay" id="clearModal">
+  <div class="modal-box">
+    <h3>⚠️ データクリア</h3>
+    <p>全てのスコアとプレイヤー情報をリセットします。<br>この操作は元に戻せません。</p>
+    <div class="modal-btns">
+      <button class="modal-btn cancel" id="modalCancel">キャンセル</button>
+      <button class="modal-btn confirm" id="modalConfirm">リセット</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const MAX_ROUNDS = 20;
+const STORAGE_KEY = 'mahjong_v2';
+
+// --- State ---
+let state = loadState();
+
+function defaultState() {
+  return {
+    mode: 3,
+    rate: 10,
+    players: [
+      { name: '', photo: null },
+      { name: '', photo: null },
+      { name: '', photo: null },
+      { name: '', photo: null },
+    ],
+    scores: Array.from({ length: MAX_ROUNDS }, () => [0, 0, 0, 0]),
+    touched: Array.from({ length: MAX_ROUNDS }, () => [false, false, false, false]),
+  };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      // 正規化
+      if (!s.players) s.players = defaultState().players;
+      while (s.players.length < 4) s.players.push({ name: '', photo: null });
+      if (!s.scores) s.scores = defaultState().scores;
+      while (s.scores.length < MAX_ROUNDS) s.scores.push([0, 0, 0, 0]);
+      s.scores = s.scores.map(row => {
+        while (row.length < 4) row.push(0);
+        return row;
+      });
+      if (!s.touched) s.touched = Array.from({ length: MAX_ROUNDS }, () => [false, false, false, false]);
+      while (s.touched.length < MAX_ROUNDS) s.touched.push([false, false, false, false]);
+      s.touched = s.touched.map(row => {
+        while (row.length < 4) row.push(false);
+        return row;
+      });
+      return s;
+    }
+  } catch(e) {}
+  return defaultState();
+}
+
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e) {}
+}
+
+// --- Render ---
+function render() {
+  const table = document.getElementById('scoreTable');
+  table.innerHTML = '';
+
+  const n = state.mode; // 3 or 4
+
+  // ラウンド番号カラム
+  const colRounds = document.createElement('div');
+  colRounds.className = 'col-rounds';
+  for (let r = 0; r < MAX_ROUNDS; r++) {
+    const lbl = document.createElement('div');
+    lbl.className = 'round-label';
+    lbl.textContent = `${r + 1}半荘`;
+    colRounds.appendChild(lbl);
+  }
+  const totalLbl = document.createElement('div');
+  totalLbl.className = 'round-label total-label';
+  totalLbl.textContent = '合計';
+  colRounds.appendChild(totalLbl);
+  const settleLbl = document.createElement('div');
+  settleLbl.className = 'round-label settle-label';
+  settleLbl.textContent = '清算額';
+  colRounds.appendChild(settleLbl);
+  table.appendChild(colRounds);
+
+  // プレイヤーカラム
+  for (let p = 0; p < n; p++) {
+    const col = document.createElement('div');
+    col.className = 'player-col';
+
+    // ヘッダー（写真＋名前）
+    const header = document.createElement('div');
+    header.className = 'player-header';
+
+    // 写真エリア
+    const photoArea = document.createElement('div');
+    photoArea.className = 'photo-area';
+    if (state.players[p].photo) {
+      const img = document.createElement('img');
+      img.src = state.players[p].photo;
+      photoArea.appendChild(img);
+    } else {
+      const placeholder = document.createElement('div');
+      placeholder.className = 'photo-placeholder';
+      placeholder.innerHTML = '<span class="photo-icon">📷</span><span class="photo-hint">写真を追加</span>';
+      photoArea.appendChild(placeholder);
+    }
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = 'image/*';
+    fileInput.title = '写真を選択';
+    fileInput.addEventListener('change', (e) => handlePhoto(e, p));
+    photoArea.appendChild(fileInput);
+    header.appendChild(photoArea);
+
+    // 名前入力
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.className = 'player-name-input';
+    nameInput.placeholder = `プレイヤー${p + 1}`;
+    nameInput.maxLength = 8;
+    nameInput.value = state.players[p].name;
+    nameInput.addEventListener('input', (e) => {
+      state.players[p].name = e.target.value;
+      saveState();
+    });
+    header.appendChild(nameInput);
+    col.appendChild(header);
+
+    // スコアセル × MAX_ROUNDS
+    for (let r = 0; r < MAX_ROUNDS; r++) {
+      col.appendChild(createScoreCell(p, r));
+    }
+
+    // 合計セル
+    col.appendChild(createTotalCell(p));
+
+    // 清算額セル
+    col.appendChild(createSettleCell(p));
+
+    table.appendChild(col);
+  }
+}
+
+function createScoreCell(playerIdx, roundIdx) {
+  const cell = document.createElement('div');
+  cell.className = 'score-cell';
+  cell.dataset.player = playerIdx;
+  cell.dataset.round = roundIdx;
+
+  const val = state.scores[roundIdx][playerIdx];
+  const auto = isAutoCalc(playerIdx, roundIdx);
+  if (auto) cell.classList.add('auto-calc');
+
+  // スコア表示（クリックで直接入力）
+  const display = document.createElement('div');
+  display.className = 'score-display' + colorClass(val) + (auto ? ' auto' : '');
+  display.textContent = formatScore(val);
+  display.title = 'タップで直接入力';
+
+  display.addEventListener('click', () => {
+    // 直接入力モード
+    const inp = document.createElement('input');
+    inp.type = 'number';
+    inp.className = 'score-direct-input';
+    inp.value = state.scores[roundIdx][playerIdx];
+    cell.replaceChild(inp, display);
+    inp.focus();
+    inp.select();
+    const finish = () => {
+      const newVal = parseInt(inp.value) || 0;
+      state.scores[roundIdx][playerIdx] = newVal;
+      state.touched[roundIdx][playerIdx] = true;
+      saveState();
+      updateCell(playerIdx, roundIdx);
+      updateTotals(playerIdx);
+      autoFillRound(roundIdx);
+    };
+    inp.addEventListener('blur', finish);
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') inp.blur();
+      if (e.key === 'Escape') {
+        inp.value = state.scores[roundIdx][playerIdx];
+        inp.blur();
+      }
+    });
+  });
+
+  cell.appendChild(display);
+  if (auto) {
+    const badge = document.createElement('div');
+    badge.className = 'auto-badge';
+    badge.textContent = '▲ AUTO';
+    // badgeはボタン行の後に追加するので後で処理
+    cell._autoBadge = badge;
+  }
+
+  // ボタン行1（＋）
+  const row1 = document.createElement('div');
+  row1.className = 'btn-row';
+  [['+10', 10], ['+5', 5], ['+1', 1]].forEach(([label, delta]) => {
+    const btn = document.createElement('button');
+    btn.className = 'btn-score btn-pos';
+    btn.textContent = label;
+    btn.addEventListener('click', () => adjustScore(playerIdx, roundIdx, delta));
+    row1.appendChild(btn);
+  });
+  cell.appendChild(row1);
+
+  // ボタン行2（－）
+  const row2 = document.createElement('div');
+  row2.className = 'btn-row';
+  [['-1', -1], ['-5', -5], ['-10', -10]].forEach(([label, delta]) => {
+    const btn = document.createElement('button');
+    btn.className = 'btn-score btn-neg';
+    btn.textContent = label;
+    btn.addEventListener('click', () => adjustScore(playerIdx, roundIdx, delta));
+    row2.appendChild(btn);
+  });
+  cell.appendChild(row2);
+  if (cell._autoBadge) { cell.appendChild(cell._autoBadge); delete cell._autoBadge; }
+
+  return cell;
+}
+
+function createTotalCell(playerIdx) {
+  const total = getTotal(playerIdx);
+  const cell = document.createElement('div');
+  cell.className = 'total-cell';
+  cell.id = `total-${playerIdx}`;
+  cell.innerHTML = `<div class="total-label-sm">合計</div>
+    <div class="total-value${colorClass(total)}">${formatScore(total)}</div>`;
+  return cell;
+}
+
+function createSettleCell(playerIdx) {
+  const total = getTotal(playerIdx);
+  const settle = total * state.rate * 10;
+  const cell = document.createElement('div');
+  cell.className = 'settle-cell';
+  cell.id = `settle-${playerIdx}`;
+  cell.innerHTML = `<div class="settle-label-sm">清算額（×${state.rate}×10）</div>
+    <div class="settle-value${colorClass(settle)}">${formatYen(settle)}</div>`;
+  return cell;
+}
+
+function getTotal(playerIdx) {
+  let sum = 0;
+  for (let r = 0; r < MAX_ROUNDS; r++) {
+    sum += state.scores[r][playerIdx] || 0;
+  }
+  return sum;
+}
+
+function isAutoCalc(playerIdx, roundIdx) {
+  if (state.touched[roundIdx][playerIdx]) return false;
+  const n = state.mode;
+  let touchedCount = 0;
+  for (let p = 0; p < n; p++) {
+    if (state.touched[roundIdx][p]) touchedCount++;
+  }
+  return touchedCount === n - 1;
+}
+
+function autoFillRound(roundIdx) {
+  const n = state.mode;
+  let untouchedIdx = -1;
+  let touchedCount = 0;
+  let sum = 0;
+  for (let p = 0; p < n; p++) {
+    if (state.touched[roundIdx][p]) {
+      touchedCount++;
+      sum += state.scores[roundIdx][p];
+    } else {
+      untouchedIdx = p;
+    }
+  }
+  if (touchedCount === n - 1 && untouchedIdx !== -1) {
+    state.scores[roundIdx][untouchedIdx] = -sum;
+    saveState();
+    updateCell(untouchedIdx, roundIdx);
+    updateTotals(untouchedIdx);
+  } else {
+    // auto-calc状態が変わった可能性があるので全セルを再描画
+    for (let p = 0; p < n; p++) {
+      updateCell(p, roundIdx);
+    }
+  }
+}
+
+function adjustScore(playerIdx, roundIdx, delta) {
+  state.scores[roundIdx][playerIdx] = (state.scores[roundIdx][playerIdx] || 0) + delta;
+  state.touched[roundIdx][playerIdx] = true;
+  saveState();
+  updateCell(playerIdx, roundIdx);
+  updateTotals(playerIdx);
+  autoFillRound(roundIdx);
+}
+
+function updateCell(playerIdx, roundIdx) {
+  const cell = document.querySelector(`.score-cell[data-player="${playerIdx}"][data-round="${roundIdx}"]`);
+  if (!cell) return;
+  const val = state.scores[roundIdx][playerIdx];
+  const auto = isAutoCalc(playerIdx, roundIdx);
+  cell.classList.toggle('auto-calc', auto);
+  const display = cell.querySelector('.score-display');
+  if (display) {
+    display.textContent = formatScore(val);
+    display.className = 'score-display' + colorClass(val) + (auto ? ' auto' : '');
+  }
+  // AUTOバッジの更新
+  let badge = cell.querySelector('.auto-badge');
+  if (auto && !badge) {
+    badge = document.createElement('div');
+    badge.className = 'auto-badge';
+    badge.textContent = '▲ AUTO';
+    cell.appendChild(badge);
+  } else if (!auto && badge) {
+    badge.remove();
+  }
+}
+
+function updateTotals(playerIdx) {
+  const total = getTotal(playerIdx);
+  const settle = total * state.rate * 10;
+
+  const totalCell = document.getElementById(`total-${playerIdx}`);
+  if (totalCell) {
+    totalCell.innerHTML = `<div class="total-label-sm">合計</div>
+      <div class="total-value${colorClass(total)}">${formatScore(total)}</div>`;
+  }
+  const settleCell = document.getElementById(`settle-${playerIdx}`);
+  if (settleCell) {
+    settleCell.innerHTML = `<div class="settle-label-sm">清算額（×${state.rate}×10）</div>
+      <div class="settle-value${colorClass(settle)}">${formatYen(settle)}</div>`;
+  }
+}
+
+function updateAllTotals() {
+  for (let p = 0; p < state.mode; p++) updateTotals(p);
+}
+
+function handlePhoto(e, playerIdx) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    state.players[playerIdx].photo = ev.target.result;
+    saveState();
+    render();
+  };
+  reader.readAsDataURL(file);
+}
+
+// --- Helpers ---
+function colorClass(val) {
+  if (val > 0) return ' positive';
+  if (val < 0) return ' negative';
+  return ' zero';
+}
+
+function formatScore(val) {
+  if (val > 0) return '+' + val;
+  return String(val);
+}
+
+function formatYen(val) {
+  const abs = Math.abs(val);
+  const sign = val > 0 ? '+' : val < 0 ? '-' : '';
+  return `${sign}¥${abs.toLocaleString()}`;
+}
+
+// --- Event Bindings ---
+document.getElementById('mode3').checked = state.mode === 3;
+document.getElementById('mode4').checked = state.mode === 4;
+
+document.querySelectorAll('input[name="mode"]').forEach(radio => {
+  radio.addEventListener('change', (e) => {
+    state.mode = parseInt(e.target.value);
+    saveState();
+    render();
+  });
+});
+
+const rateInput = document.getElementById('rateInput');
+rateInput.value = state.rate;
+rateInput.addEventListener('input', (e) => {
+  const v = parseInt(e.target.value);
+  if (v > 0) {
+    state.rate = v;
+    saveState();
+    updateAllTotals();
+  }
+});
+
+document.getElementById('btnClear').addEventListener('click', () => {
+  document.getElementById('clearModal').classList.add('show');
+});
+document.getElementById('modalCancel').addEventListener('click', () => {
+  document.getElementById('clearModal').classList.remove('show');
+});
+document.getElementById('modalConfirm').addEventListener('click', () => {
+  document.getElementById('clearModal').classList.remove('show');
+  const mode = state.mode;
+  const rate = state.rate;
+  const players = state.players;
+  state = defaultState();
+  state.mode = mode;
+  state.rate = rate;
+  state.players = players;
+  saveState();
+  render();
+});
+
+// 初回レンダリング
+render();
+</script>
+</body>
+</html>
